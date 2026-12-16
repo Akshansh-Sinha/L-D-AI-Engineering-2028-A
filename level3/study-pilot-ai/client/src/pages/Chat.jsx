@@ -1,107 +1,132 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../services/api.js";
 
-export default function Chat() {
-  const [conversationId, setConversationId] = useState(
-    () => crypto.randomUUID()
-  );
+const path = "/ai/conversations";
+const key = "studyPilot.activeChat";
 
+export default function Chat({ plans }) {
+  const [list, setList] = useState([]);
+  const [thread, setThread] = useState(null);
+  const [planId, setPlanId] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const transcript = useRef(null);
 
-  async function send(e) {
-    e.preventDefault();
-
-    if (!prompt.trim() || busy) return;
-
-    const text = prompt.trim();
-
+  function select(item) {
+    setThread(item);
+    setPlanId(item?.planId || "");
     setPrompt("");
-    setBusy(true);
-    setError("");
-
-    setMessages((m) => [
-      ...m,
-      { role: "You", text },
-    ]);
-
-    try {
-      const data = await api("/ai/chat", "POST", {
-        conversationId,
-        prompt: text,
-      });
-
-      setMessages((m) => [
-        ...m,
-        { role: "Assistant", text: data.response },
-      ]);
-
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+    if (item) localStorage.setItem(key, item._id);
+    else localStorage.removeItem(key);
   }
 
-  function startNewChat() {
-    if (busy) return;
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      const rows = await api(path);
+      if (!active) return;
+      setList(rows);
+      const id = localStorage.getItem(key);
+      if (rows.some(row => row._id === id)) {
+        const item = await api(path + "/" + id);
+        if (active) select(item);
+      }
+    }
+    restore().catch(err => active && setError(err.message))
+      .finally(() => active && setBusy(false));
+    return () => { active = false; };
+  }, []);
 
-    setConversationId(crypto.randomUUID());
-    setMessages([]);
-    setPrompt("");
+  useEffect(() => {
+    const box = transcript.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [thread, busy]);
+
+  async function run(action) {
+    if (busy) return;
+    setBusy(true);
     setError("");
+    try { await action(); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+
+  function remove() {
+    if (!window.confirm("Permanently delete this conversation?")) return;
+    run(async () => {
+      await api(path + "/" + thread._id, "DELETE");
+      setList(rows => rows.filter(row => row._id !== thread._id));
+      select(null);
+    });
+  }
+
+  function send(event) {
+    event.preventDefault();
+    const text = prompt.trim();
+    if (!text) return;
+    run(async () => {
+      let current = thread;
+      if (!current) {
+        current = await api(path, "POST", { planId: planId || null });
+        setThread(current);
+        setList(rows => [current, ...rows]);
+        localStorage.setItem(key, current._id);
+      }
+      const { title, response } = await api("/ai/chat", "POST", {
+        conversationId: current._id, prompt: text,
+      });
+      setThread({ ...current, title, messages: [...current.messages,
+        { role: "user", content: text }, { role: "assistant", content: response },
+      ] });
+      setList(rows => [{ _id: current._id, title }, ...rows.filter(row => row._id !== current._id)]);
+      setPrompt("");
+    });
   }
 
   return (
     <>
-      <h1>AI study assistant</h1>
-
-      <p>
-        Your assistant uses earlier messages within the current
-        conversation while the server is running.
-      </p>
-
-      <button type="button" onClick={startNewChat} disabled={busy}>
-        + New Chat
-      </button>
-
-      <p>Conversation ID: {conversationId}</p>
-
-      <section className="panel chat">
-        <div className="messages">
-          {messages.length ? (
-            messages.map((m, i) => (
-              <div className="bubble" key={i}>
-                <strong>{m.role}</strong>
-                <p>{m.text}</p>
-              </div>
-            ))
-          ) : (
-            <p>Ask a study question to get started.</p>
-          )}
-        </div>
-
-        {error && (
-          <p role="alert" className="error">{error}</p>
-        )}
-
-        <form onSubmit={send}>
-          <label>
-            Your question
-            <textarea
-              required
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-            />
+      <h1>Study assistant</h1>
+      <div className="chat-grid">
+        <section className="panel chat-list" aria-label="Conversations">
+          <button disabled={busy} onClick={() => run(() => select(null))}>+ New chat</button>
+          {list.map(row => (
+            <button key={row._id} disabled={busy} className="secondary"
+              aria-pressed={thread?._id === row._id}
+              onClick={() => run(async () => select(await api(path + "/" + row._id)))}>
+              {row.title}
+            </button>
+          ))}
+        </section>
+        <section className="panel">
+          <label>Study plan for this chat
+            <select disabled={busy || !!thread} value={planId} onChange={e => setPlanId(e.target.value)}>
+              <option value="">General study help</option>
+              {plans.map(plan => <option key={plan._id} value={plan._id}>{plan.title}</option>)}
+              {planId && !plans.some(p => p._id === planId) && <option value={planId}>Plan unavailable</option>}
+            </select>
           </label>
-
-          <button disabled={busy || !prompt.trim()}>
-            {busy ? "Sending..." : "Send"}
-          </button>
-        </form>
-      </section>
+          <small>Selected plan and goal details are shared with Gemini. Start a new chat to switch plans.</small>
+          <div className="messages" ref={transcript} role="log">
+            {thread?.messages.map((m, i) => (
+              <div className="bubble" key={i}>
+                <strong>{m.role === "user" ? "You" : "StudyPilot"}</strong>
+                <p>{m.content}</p>
+              </div>
+            ))}
+            {busy && <p role="status">Working…</p>}
+          </div>
+          {error && <div className="error" role="alert">{error}</div>}
+          <form onSubmit={send}>
+            <textarea aria-label="Message" placeholder="Ask a study question…" maxLength={4000}
+              disabled={busy} value={prompt} onChange={e => setPrompt(e.target.value)} />
+            <div className="actions">
+              <button disabled={busy || !prompt.trim()}>Send</button>
+              {thread && <button className="danger" disabled={busy} type="button" onClick={remove}>Delete chat</button>}
+            </div>
+          </form>
+        </section>
+      </div>
     </>
   );
 }

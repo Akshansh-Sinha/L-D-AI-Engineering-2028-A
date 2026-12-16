@@ -25,10 +25,11 @@ app.use((err, req, res, next) => {
 });
 try {
   await connectDB();
-  app.listen(process.env.PORT || 5000, () =>
-    console.log("API listening on", process.env.PORT || 5000),
+  app.listen(process.env.PORT || 8001, () =>
+    console.log("API listening on", process.env.PORT || 8001),
   );
 } catch (err) {
   console.error("Database startup failed:", err.name);
   process.exit(1);
 }
+

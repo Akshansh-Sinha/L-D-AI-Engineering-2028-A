@@ -3,10 +3,8 @@ import { STUDY_ASSISTANT_SYSTEM_PROMPT } from "../prompts/ChatSystemPrompt.js";
 import StudyGoal from "../models/StudyGoal.js";
 import StudyPlan from "../models/StudyPlan.js";
 import { generateStudyPlan } from "../services/planner.service.js";
-import { getHistory, addMessage } from "../services/memory.service.js";
-
-
-
+import Conversation from "../models/Conversation.js";
+import { validId, validPrompt, reply } from "../services/memory.service.js";
 
 export async function generatePlan(req, res) {
   // Identify the goal
@@ -17,7 +15,7 @@ export async function generatePlan(req, res) {
 
     // Step 2 — Validate goal ID
     if (
-      typeof goalId !== "string"
+      typeof goalId !== "string" || !/^[a-f0-9]{24}$/i.test(goalId)
     ) {
       return res.status(400).json({
         error: "A valid goal ID is required",
@@ -89,78 +87,40 @@ export async function generatePlan(req, res) {
     });
   }
 
-
-
-
-
-
-
-
-
-
-
 }
-
-
-
-
-
-
-
-
-
 
 export async function chat(req, res) {
-  // Extract the user's prompt.
-  const { prompt , conversationId } = req.body ?? {};
-
-  const userMessage = prompt
-
-  // STEP 3 — Validate incoming input.
-  if (typeof prompt !== "string" || !prompt.trim()) {
-    return res.status(400).json({
-      error: "A non-empty prompt is required",
-    });
+  const { prompt, conversationId } = req.body ?? {};
+  if (!validId(conversationId) || !validPrompt(prompt)) {
+    return res.status(400).json({ error: "Provide a chat ID and 1–4000 characters." });
   }
 
+  const thread = await Conversation.findById(conversationId);
+  if (!thread) return res.status(404).json({ error: "Conversation not found" });
+  // Keep even worst-case UTF-8 transcripts below MongoDB's document size limit.
+  if (thread.messages.length >= 200) {
+    return res.status(409).json({ error: "100 turns reached. Start a new chat." });
+  }
+  const plan = thread.planId
+    ? await StudyPlan.findById(thread.planId).populate("goalId").lean()
+    : null;
+  if (thread.planId && !plan) {
+    return res.status(409).json({ error: "Plan deleted. Start a new chat." });
+  }
+
+  let response;
   try {
-    // STEP 4 — Send the prompt to Gemini through LangChain.
-    let history = getHistory(conversationId)
-
-    const messages = [
-      { role: 'system', content: STUDY_ASSISTANT_SYSTEM_PROMPT },
-      ...history,
-      { role: "user", content: prompt }
-    ]
-
-
-
-
-    const result = await llm.invoke(messages);
-
-
-
-
-
-    // STEP 5 — Extract the generated text.
-    const answer = result.text ?? "";
-
-    addMessage(conversationId , 'user', userMessage)
-    addMessage(conversationId , 'system', answer)
-
-    // STEP 6 — Return the response to the client.
-    return res.json({
-      response: answer,
-    });
-
-  } catch (error) {
-    console.error("LangChain call failed:", error.message);
-
-    return res.status(502).json({
-      error: "AI service failed",
-    });
+    const system = STUDY_ASSISTANT_SYSTEM_PROMPT + "\nToday's date (India): " +
+      new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long" });
+    response = await reply(thread, prompt.trim(), plan, system, llm);
+  } catch {
+    return res.status(502).json({ error: "AI service failed. Try again." });
   }
+  try {
+    await thread.save();
+  } catch (err) {
+    if (err.name !== "VersionError" && err.name !== "DocumentNotFoundError") throw err;
+    return res.status(409).json({ error: "Chat changed. Reload before retrying." });
+  }
+  res.json({ response, title: thread.title });
 }
-
-// Identify the Gaps
-

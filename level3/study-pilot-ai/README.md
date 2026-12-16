@@ -1,13 +1,13 @@
-# StudyPilot AI — Class 3 starter
+# StudyPilot AI
 
-A single-user classroom MERN study planner. React + Vite, Express, Mongoose and MongoDB Atlas. No AI logic or fake AI responses are implemented.
+A single-user classroom MERN study planner. React + Vite, Express, Mongoose and MongoDB Atlas. Gemini via LangChain powers plan generation and chat.
 
 ## Run locally (Node 20+)
 1. In MongoDB Atlas, create a cluster and database user, allow your current IP, and copy the driver connection URI.
-2. In server, copy .env.example to .env and set MONGO_URI with your actual credentials and database name.
+2. In server, copy .env.example to .env and set GEMINI_API_KEY and configure MONGO_URI with your actual credentials and database name.
 3. Terminal 1: cd server, npm install, npm run dev.
 4. Terminal 2: cd client, npm install, npm run dev.
-5. Open http://localhost:5173. Vite proxies /api to port 5000. If you change ports, update the proxy and CLIENT_ORIGIN.
+5. Open http://localhost:5173. Vite proxies /api to port 8001. If you change ports, update the proxy and CLIENT_ORIGIN.
 
 Never commit .env. No authentication is implemented: run locally with your own database, not as a shared public deployment.
 
@@ -21,12 +21,17 @@ Never commit .env. No authentication is implemented: run locally with your own d
 ## API
 GET/POST /api/goals; PATCH/DELETE /api/goals/:id
 GET/POST /api/plans; GET/PATCH/DELETE /api/plans/:id
-POST /api/plans/generate (body: goalId) — intentionally returns 501
-POST /api/ai/chat (body: prompt) — intentionally returns 501
+POST /api/plans/generate with goalId (1–30 days including today).
 
-## Live coding boundaries
-server/controllers/ai.js contains the two TODO handlers. Add Gemini and LangChain dependencies, create a reusable LLM service, build prompts, generate a plan and persist it with source ai. Chat should return an object with response text. Plan generation should return the saved plan. The UI is already wired to both endpoints.
-Class 4: conversation memory, context retrieval and tools. Do not add them in Class 3.
+## Persistent chat
+- POST /api/ai/conversations with {} or {"planId":"..."} to create a chat. Use its _id as conversationId.
+- POST /api/ai/chat with conversationId and prompt (1–4000 characters). Only successful exchanges are saved.
+- GET /api/ai/conversations lists chats. GET or DELETE /api/ai/conversations/:id reads or removes one transcript.
+- All chats and plans are shared by users of this server. UUIDs identify chats and provide no authentication. Old in-memory chats cannot be recovered.
+- The assistant receives up to six recent complete turns (24,000 history characters) and an optional current plan snapshot (up to 60,000 characters including goal and tasks). Start another chat after 100 turns or to change plans.
+- The browser stores the active ID. Reopen Assistant after refresh to restore the transcript.
 
-## Manual smoke test
-Start both servers; create a goal with two topics, create a manual plan with two tasks, mark one done and refresh; verify progress persists. Edit the goal and plan. Verify deleting a referenced goal returns 409. Delete the plan, then the goal. Verify the two AI buttons show their explicit 501 TODO messages.
+## Check locally
+Run node --test from server for memory tests. For the optional HTTP test set TEST_MONGO_URI to a local test MongoDB instance. The test creates and drops a unique test database and stubs Gemini.
+
+For a live check, create a goal and generate a plan. Select it in Assistant and ask about the deadline. Start a general chat and check isolation. Restart Express, open Assistant and switch back to the first conversation. Delete it and verify the second remains.
