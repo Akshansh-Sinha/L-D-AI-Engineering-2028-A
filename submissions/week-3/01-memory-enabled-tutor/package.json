@@ -1,0 +1,12 @@
+{
+  "name": "week3-01-memory-enabled-tutor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js", "test": "node --test", "demo": "node scripts/trace.js" },
+  "dependencies": {
+    "@langchain/google": "^0.2.17",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0"
+  }
+}
