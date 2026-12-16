@@ -40,6 +40,7 @@ Never commit .env. Open the app and choose Create account. Registration signs yo
 GET/POST /api/goals; PATCH/DELETE /api/goals/:id
 GET/POST /api/plans; GET/PATCH/DELETE /api/plans/:id
 POST /api/plans/generate with goalId (1–30 days including today).
+POST /api/plans/preview with goalId returns `{ goalId, days, availableHours, goalVersion, generatedPlan }` and writes nothing. POST /api/plans/confirm with `{ goalId, goalVersion, generatedPlan }` saves the student-approved draft (`source: "ai"`, no model call). Errors: 400 malformed/past/over-30-day, 404 unknown goal, 409 goal edited since preview, 502 model failure or empty text, 500 database.
 
 ## Persistent chat
 - POST /api/ai/conversations with {} or {"planId":"..."} to create a chat. Use its _id as conversationId.

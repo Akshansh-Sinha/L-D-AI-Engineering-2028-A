@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import PlanPreview from "./PlanPreview.jsx";
 export default function Plans({ goals, plans, run }) {
   const [goalId, setGoal] = useState(""),
     [title, setTitle] = useState(""),
@@ -39,6 +40,7 @@ export default function Plans({ goals, plans, run }) {
   return (
     <>
       <h1>Study plans</h1>
+      <PlanPreview goals={goals} run={run} />
       <section className="panel">
         <h2>{editing ? "Edit plan" : "Create a manual plan"}</h2>
         <form onSubmit={submit}>
