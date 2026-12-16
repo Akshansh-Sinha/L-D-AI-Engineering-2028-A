@@ -1,0 +1,8 @@
+body{font-family:system-ui,sans-serif;margin:0;color:#1c1c28}
+.layout{display:grid;grid-template-columns:240px 1fr;height:100vh}
+aside{border-right:1px solid #ddd;padding:1rem;overflow:auto}
+aside button{display:block;width:100%;text-align:left;margin:.25rem 0}aside .on{font-weight:700;background:#eef}
+main{display:flex;flex-direction:column;padding:1rem}
+.log{flex:1;overflow:auto}.msg{margin:.5rem 0;padding:.5rem .75rem;border-radius:8px;white-space:pre-wrap}
+.user{background:#e8f0ff}.assistant{background:#f4f4f7}.error{background:#fde8ea;color:#8a0017}
+form{display:flex;gap:.5rem}form input{flex:1;padding:.5rem}
