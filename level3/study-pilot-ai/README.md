@@ -2,6 +2,10 @@
 
 A multi-user classroom MERN study planner. React + Vite, Express, Mongoose and MongoDB Atlas. Gemini via LangChain powers plan generation and chat.
 
+## Class 5 lab
+
+[Turn a study plan into a checklist](./StudyPilot_Checklist_Lab.md) · 120 minutes. Build an AI-generated checklist that students can review, edit and save.
+
 ## Run locally (Node 20+)
 1. In MongoDB Atlas, create a cluster and database user, allow your current IP, and copy the driver connection URI.
 2. In server, copy .env.example to .env and set GEMINI_API_KEY and configure MONGO_URI with your actual credentials and database name. Generate a private JWT_SECRET once with the command below. Paste its output into server/.env as JWT_SECRET and keep it stable across restarts.
