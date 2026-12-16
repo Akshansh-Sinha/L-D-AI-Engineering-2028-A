@@ -4,6 +4,7 @@ const taskSchema = new mongoose.Schema({
   completed:{type:Boolean,default:false}
 });
 const schema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true, index: true },
   goalId:{type:mongoose.Schema.Types.ObjectId,ref:"StudyGoal",required:true},
   title:{type:String,required:true,trim:true,maxlength:120},
   generatedPlan:{type:String,default:"",maxlength:50000},
@@ -11,3 +12,4 @@ const schema = new mongoose.Schema({
   tasks:[taskSchema]
 },{timestamps:true});
 export default mongoose.model("StudyPlan",schema);
+

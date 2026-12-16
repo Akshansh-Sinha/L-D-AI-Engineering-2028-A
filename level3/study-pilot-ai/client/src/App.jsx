@@ -4,7 +4,53 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Goals from "./pages/Goals.jsx";
 import Plans from "./pages/Plans.jsx";
 import Chat from "./pages/Chat.jsx";
+import Auth from "./pages/Auth.jsx";
+
 export default function App() {
+  const [user, setUser] = useState(undefined);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const reset = () => setUser(null);
+    const sync = event => {
+      if (event.key === "studyPilot.session") window.location.reload();
+    };
+    window.addEventListener("session-ended", reset);
+    window.addEventListener("storage", sync);
+    api("/auth/me").then(data => active && setUser(data)).catch(err => {
+      if (!active) return;
+      if (err.status === 401) reset();
+      else setFailed(true);
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("session-ended", reset);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  function changeAccount(account) {
+    setUser(account);
+    localStorage.setItem("studyPilot.session", String(Date.now()));
+  }
+
+  if (failed) return <main>Cannot reach StudyPilot. <button onClick={() => window.location.reload()}>Retry</button></main>;
+  if (user === undefined) return <main>Checking session…</main>;
+  if (!user) return <Auth onSuccess={changeAccount} />;
+  return <Workspace key={user.id} user={user} onLogout={() => changeAccount(null)} />;
+}
+
+function Workspace({ user, onLogout }) {
+  async function logout() {
+    try {
+      await api("/auth/logout", "POST");
+      onLogout();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   const [page, setPage] = useState("Dashboard"),
     [goals, setGoals] = useState([]),
     [plans, setPlans] = useState([]),
@@ -51,7 +97,10 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <footer>StudyPilot · AI assistant</footer>
+        <div className="account">
+          <small>{user.email}</small>
+          <button className="secondary" onClick={logout}>Sign out</button>
+        </div>
       </aside>
       <main>
         {error && (
@@ -74,7 +123,7 @@ export default function App() {
         )}
         {page === "Goals" && <Goals goals={goals} run={run} />}
         {page === "Plans" && <Plans goals={goals} plans={plans} run={run} />}
-        {page === "Assistant" && <Chat plans={plans} />}
+        {page === "Assistant" && <Chat userId={user.id} plans={plans} />}
       </main>
     </div>
   );

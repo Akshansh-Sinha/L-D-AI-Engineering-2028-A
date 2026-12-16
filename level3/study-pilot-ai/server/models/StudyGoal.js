@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 const schema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true, index: true },
   subject: {type:String, required:true, trim:true, maxlength:120},
   topics: {type:[String], validate:v=>v.length>0 && v.every(t=>t.trim().length>0)},
   deadline: {type:Date, required:true},
@@ -8,3 +9,4 @@ const schema = new mongoose.Schema({
   status: {type:String, enum:["active","completed"], default:"active"}
 }, {timestamps:true});
 export default mongoose.model("StudyGoal",schema);
+

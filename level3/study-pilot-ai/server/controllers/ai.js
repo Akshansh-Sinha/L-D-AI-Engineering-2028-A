@@ -23,7 +23,7 @@ export async function generatePlan(req, res) {
     }
 
     // Step 3 — Fetch goal from MongoDB
-    const goal = await StudyGoal.findById(goalId);
+    const goal = await StudyGoal.findOne({ _id: goalId, owner: req.owner });
 
     if (!goal) {
       return res.status(404).json({
@@ -65,6 +65,7 @@ export async function generatePlan(req, res) {
 
     // Step 6 — Save generated plan in MongoDB
     const studyPlan = await StudyPlan.create({
+      owner: req.owner,
       goalId: goal._id,
 
       title: `AI Study Plan: ${goal.subject}`.slice(0, 120),
@@ -95,14 +96,14 @@ export async function chat(req, res) {
     return res.status(400).json({ error: "Provide a chat ID and 1–4000 characters." });
   }
 
-  const thread = await Conversation.findById(conversationId);
+  const thread = await Conversation.findOne({ _id: conversationId, owner: req.owner });
   if (!thread) return res.status(404).json({ error: "Conversation not found" });
   // Keep even worst-case UTF-8 transcripts below MongoDB's document size limit.
   if (thread.messages.length >= 200) {
     return res.status(409).json({ error: "100 turns reached. Start a new chat." });
   }
   const plan = thread.planId
-    ? await StudyPlan.findById(thread.planId).populate("goalId").lean()
+    ? await StudyPlan.findOne({ _id: thread.planId, owner: req.owner }).populate({ path: "goalId", match: { owner: req.owner } }).lean()
     : null;
   if (thread.planId && !plan) {
     return res.status(409).json({ error: "Plan deleted. Start a new chat." });

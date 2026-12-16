@@ -4,3 +4,9 @@
 .chat-list button{text-align:left;overflow-wrap:anywhere}
 .chat-list button[aria-pressed=true]{box-shadow:inset 3px 0 #5144ce;background:#e3deff}
 @media(max-width:1000px){.chat-grid{grid-template-columns:minmax(0,1fr)}.chat-list{max-height:180px}}
+.auth{display:grid;place-items:center;min-height:100vh;background:#171d31}
+.auth .panel{width:min(100%,420px);padding:32px}
+.auth .brand{color:#5144ce}
+.auth h1{margin:24px 0 0}
+.auth form{display:grid;gap:16px}
+.account{display:grid;gap:10px;overflow-wrap:anywhere}

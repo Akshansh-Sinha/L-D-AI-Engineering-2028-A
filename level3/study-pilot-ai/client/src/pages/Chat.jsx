@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../services/api.js";
 
 const path = "/ai/conversations";
-const key = "studyPilot.activeChat";
 
-export default function Chat({ plans }) {
+
+export default function Chat({ plans, userId }) {
+  const key = "studyPilot.activeChat." + userId;
   const [list, setList] = useState([]);
   const [thread, setThread] = useState(null);
   const [planId, setPlanId] = useState("");
