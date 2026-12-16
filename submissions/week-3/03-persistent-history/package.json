@@ -1,0 +1,13 @@
+{
+  "name": "week3-03-persistent-history",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node src/server.js", "test": "node --test" },
+  "dependencies": {
+    "@langchain/google": "^0.2.17",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "mongoose": "^8.9.0"
+  }
+}
