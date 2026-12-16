@@ -40,6 +40,7 @@ Never commit .env. Open the app and choose Create account. Registration signs yo
 GET/POST /api/goals; PATCH/DELETE /api/goals/:id
 GET/POST /api/plans; GET/PATCH/DELETE /api/plans/:id
 POST /api/plans/generate with goalId (1–30 days including today).
+POST /api/plans/:id/task-preview returns `{ tasks: [{ title }] }` suggested from the plan's study notes (400 invalid ID or blank notes, 404 not owned, 409 plan already has tasks, 502 model failure). It writes nothing; the client saves approved tasks with PATCH /api/plans/:id.
 
 ## Persistent chat
 - POST /api/ai/conversations with {} or {"planId":"..."} to create a chat. Use its _id as conversationId.

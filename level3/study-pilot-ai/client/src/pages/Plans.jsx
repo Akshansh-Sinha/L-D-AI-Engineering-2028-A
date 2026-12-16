@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ChecklistPreview from "./ChecklistPreview.jsx";
 export default function Plans({ goals, plans, run }) {
   const [goalId, setGoal] = useState(""),
     [title, setTitle] = useState(""),
@@ -112,6 +113,9 @@ export default function Plans({ goals, plans, run }) {
               <span className="tag">{p.goalId?.subject || "Study plan"}</span>
               <h2>{p.title}</h2>
               <p className="notes">{p.generatedPlan}</p>
+              {p.generatedPlan?.trim() && p.tasks.length === 0 && (
+                <ChecklistPreview plan={p} run={run} />
+              )}
               <progress max={total || 1} value={done} />
               <small>
                 {done} / {total} tasks completed
