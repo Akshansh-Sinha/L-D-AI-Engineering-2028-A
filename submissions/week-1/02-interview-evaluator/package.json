@@ -1,0 +1,14 @@
+{
+  "name": "week1-02-interview-evaluator",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": { "start": "node src/server.js", "test": "node --test" },
+  "dependencies": {
+    "@langchain/core": "^1.5.1",
+    "@langchain/google": "^0.2.17",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "langchain": "^1.6.8"
+  }
+}
