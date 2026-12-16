@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 export const User = mongoose.model("User", new mongoose.Schema({
   email: { type: String, required: true, unique: true },
-  salt: { type: String, required: true, select: false },
+  salt: { type: String, select: false },
   passwordHash: { type: String, required: true, select: false },
 }, { timestamps: true }));
 

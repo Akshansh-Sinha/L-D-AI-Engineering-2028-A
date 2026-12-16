@@ -28,6 +28,11 @@ test("empty model responses leave no partial turn", async () => {
 
 const uri = process.env.TEST_MONGO_URI;
 test("HTTP authentication, account boundaries, chat persistence, isolation, plan context, failure and deletion", { skip: !uri }, async t => {
+  process.env.JWT_SECRET = randomUUID();
+  const { default: cookieParser } = await import("cookie-parser");
+  const { default: jwt } = await import("jsonwebtoken");
+  const { User, Session } = await import("../models/User.js");
+  const { scryptSync } = await import("node:crypto");
   process.env.GEMINI_API_KEY = "test";
   const { default: express } = await import("express");
   const { default: mongoose } = await import("mongoose");
@@ -40,7 +45,7 @@ test("HTTP authentication, account boundaries, chat persistence, isolation, plan
   const { default: auth, apiGuard, requireUser } = await import("../routes/auth.js");
   const { default: goals } = await import("../routes/goals.js");
   const { default: plans } = await import("../routes/plans.js");
-  app.use(express.json(), apiGuard);
+  app.use(express.json(), cookieParser(), apiGuard);
   app.use("/auth", auth);
   app.use(requireUser);
   app.use("/goals", goals);
@@ -68,6 +73,8 @@ test("HTTP authentication, account boundaries, chat persistence, isolation, plan
     if (res.headers.has("set-cookie")) {
       const header = res.headers.get("set-cookie");
       assert.match(header, /HttpOnly/);
+      assert.match(header, /SameSite=Lax/);
+      assert.match(header, /Path=\/api/);
       cookie = header.split(";")[0];
     }
     if (status !== 204) return res.json();
@@ -75,9 +82,21 @@ test("HTTP authentication, account boundaries, chat persistence, isolation, plan
   const alice = { email: "Alice@example.com", password: "classroom-test" };
   await request("/goals", undefined, 401);
   await request("/auth/signup", { ...alice, password: "short" }, 400);
+  await request("/auth/signup", { ...alice, password: "é".repeat(37) }, 400);
   const account = await request("/auth/signup", alice, 201);
   assert.deepEqual(Object.keys(account).sort(), ["email", "id"]);
   assert.equal((await request("/auth/me")).email, "alice@example.com");
+  const original = cookie;
+  const token = cookie.split("=")[1];
+  const claims = jwt.verify(token, process.env.JWT_SECRET, {
+    algorithms: ["HS256"], issuer: "studypilot-api", audience: "studypilot-web",
+  });
+  assert.equal(claims.sub, account.id);
+  assert.equal(claims.exp - claims.iat, 604800);
+  assert.match((await User.findById(account.id).select("+passwordHash")).passwordHash, /^\$2[ab]\$12\$/);
+  cookie = original + "invalid";
+  await request("/auth/me", undefined, 401);
+  cookie = original;
   await request("/auth/signup", alice, 409);
   const goal = await request("/goals", {
     subject: "React", topics: ["Hooks"], proficiency: "Beginner",
@@ -121,4 +140,25 @@ test("HTTP authentication, account boundaries, chat persistence, isolation, plan
   await request("/conversations/" + a._id, undefined, 204, "DELETE");
   await request("/conversations/" + a._id, undefined, 404);
   assert.deepEqual((await request("/conversations")).map(row => row._id), [b._id]);
+  await Session.updateMany({ user: account.id }, { expiresAt: new Date(0) });
+  await request("/auth/me", undefined, 401);
+
+  for (const password of ["legacy-test", "x".repeat(80)]) {
+    const email = "legacy" + password.length + "@example.com";
+    const salt = randomUUID();
+    const passwordHash = scryptSync(password, salt, 64, {
+      N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024,
+    }).toString("hex");
+    await User.create({ email, salt, passwordHash });
+    await request("/auth/login", { email, password });
+    const stored = await User.findOne({ email }).select("+salt +passwordHash");
+    if (password.length > 72) {
+      assert.equal(stored.passwordHash, passwordHash);
+      await request("/auth/login", { email, password: password.slice(0, 72) }, 401);
+    } else {
+      assert.equal(stored.salt, undefined);
+      assert.match(stored.passwordHash, /^\$2/);
+      await request("/auth/login", { email, password });
+    }
+  }
 });

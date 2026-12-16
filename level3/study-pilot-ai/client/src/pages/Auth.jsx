@@ -36,7 +36,7 @@ export default function Auth({ onSuccess }) {
             <input name="password" type="password" minLength={8} maxLength={128}
               autoComplete={signup ? "new-password" : "current-password"} required />
           </label>
-          {signup && <small>Use at least 8 characters.</small>}
+          {signup && <small>Use at least 8 characters and at most 72 UTF-8 bytes.</small>}
           <button disabled={busy}>{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button>
           <button className="secondary" disabled={busy} type="button"
             onClick={() => { setSignup(!signup); setError(""); }}>

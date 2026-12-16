@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import { connectDB } from "./config/db.js";
 import goals from "./routes/goals.js";
 import plans from "./routes/plans.js";
@@ -11,7 +12,7 @@ const app = express();
 app.use(cors({ credentials: true, origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
 app.use(express.json({ limit: "100kb" }));
 app.get("/", (req, res) => res.json({ message: "StudyPilot API is running" }));
-app.use("/api", apiGuard);
+app.use("/api", cookieParser(), apiGuard);
 app.use("/api/auth", auth);
 app.use("/api", requireUser);
 app.use("/api/goals", goals);

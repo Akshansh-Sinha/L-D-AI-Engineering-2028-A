@@ -4,7 +4,12 @@ A multi-user classroom MERN study planner. React + Vite, Express, Mongoose and M
 
 ## Run locally (Node 20+)
 1. In MongoDB Atlas, create a cluster and database user, allow your current IP, and copy the driver connection URI.
-2. In server, copy .env.example to .env and set GEMINI_API_KEY and configure MONGO_URI with your actual credentials and database name.
+2. In server, copy .env.example to .env and set GEMINI_API_KEY and configure MONGO_URI with your actual credentials and database name. Generate a private JWT_SECRET once with the command below. Paste its output into server/.env as JWT_SECRET and keep it stable across restarts.
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
+
 3. Terminal 1: cd server, npm install, npm run dev.
 4. Terminal 2: cd client, npm install, npm run dev.
 5. Open http://localhost:5173. Vite proxies /api to port 8001. If you change ports, update the proxy and CLIENT_ORIGIN.
@@ -12,9 +17,10 @@ A multi-user classroom MERN study planner. React + Vite, Express, Mongoose and M
 Never commit .env. Open the app and choose Create account. Registration signs you in immediately. Email verification and password reset are outside this classroom demo.
 
 ## Accounts and access
-- Use an email and an 8–128 character password. Passwords are salted and hashed with Node scrypt.
+- Use an email and a password of at least 8 characters and at most 72 UTF-8 bytes. bcryptjs hashes new passwords at cost 12. Existing scrypt accounts upgrade on successful sign-in unless their password exceeds the bcrypt byte limit. Longer passwords continue to use scrypt without truncation.
 - POST /api/auth/signup or /api/auth/login with email and password. GET /api/auth/me restores the account. POST /api/auth/logout revokes the current session.
-- MongoDB stores a digest of each session token. The browser holds the token in an HttpOnly cookie for up to seven days. No additional secret or dependency is required.
+- jsonwebtoken signs a seven-day HS256 JWT containing a user ID and unique token ID. cookie-parser reads the HttpOnly cookie. The server checks the signature, issuer, audience, expiry and MongoDB session digest before loading the account. Logout deletes that digest, revoking the JWT immediately.
+- Upgrading from the previous version requires npm ci in server, JWT_SECRET and a fresh sign-in. Rotating the secret invalidates existing JWTs.
 - For Postman, enable cookies and include X-StudyPilot: 1 on all writes. Use the same hostname throughout. Browser requests must use the configured CLIENT_ORIGIN. For production use HTTPS, NODE_ENV=production and a same-origin API proxy.
 - Each signed-in account sees only its own goals, plans and conversations. Existing records without an owner remain in MongoDB and are hidden. Do not assign them to a new user without verifying ownership.
 - The classroom login throttle is per process, IP and email. Configure infrastructure-level limits before public deployment.
